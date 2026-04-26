@@ -91,7 +91,7 @@ class HomeScreen extends StatelessWidget {
                   )
                 : null,
             ),
-            _buildSkillList(provider),
+            _buildSkillList(context, provider),
             const SizedBox(height: 16),
 
             // EXPERIENCES
@@ -146,22 +146,65 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSkillList(PortfolioProvider provider) {
+  Widget _buildSkillList(BuildContext context, PortfolioProvider provider) {
     if (provider.skills.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(24.0),
         child: Center(child: Text('No Skills Available')),
       );
     }
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: provider.skills.length,
+
+    final Map<String, List<Skill>> categorizedSkills = {};
+    for (var skill in provider.skills) {
+      String category = skill.category.trim();
+      if (category.isEmpty) category = 'Others';
+      if (!categorizedSkills.containsKey(category)) {
+        categorizedSkills[category] = [];
+      }
+      categorizedSkills[category]!.add(skill);
+    }
+
+    final categories = ['Languages', 'Frameworks', 'Others'];
+    final existingCategories = categorizedSkills.keys.toList()
+      ..sort((a, b) {
+        int indexA = categories.indexOf(a);
+        int indexB = categories.indexOf(b);
+        if (indexA == -1) indexA = 99;
+        if (indexB == -1) indexB = 99;
+        if (indexA == indexB) return a.compareTo(b);
+        return indexA.compareTo(indexB);
+      });
+
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      itemBuilder: (context, index) {
-        final skill = provider.skills[index];
-        return _SkillCard(skill: skill);
-      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: existingCategories.map((category) {
+          final skills = categorizedSkills[category]!;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 4.0),
+                child: Text(
+                  category,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).primaryColor,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              Wrap(
+                spacing: 12.0,
+                runSpacing: 12.0,
+                children: skills.map((skill) => _SkillChip(skill: skill)).toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -700,66 +743,150 @@ class _ProjectCard extends StatelessWidget {
   }
 }
 
-class _SkillCard extends StatelessWidget {
+class _SkillChip extends StatelessWidget {
   final Skill skill;
 
-  const _SkillCard({Key? key, required this.skill}) : super(key: key);
+  const _SkillChip({Key? key, required this.skill}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PortfolioProvider>(context, listen: false);
+    final primaryColor = Theme.of(context).primaryColor;
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.only(bottom: 12.0),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.secondary.withOpacity(0.15),
-            shape: BoxShape.circle,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
-          child: Icon(Icons.code, color: Theme.of(context).colorScheme.secondary),
-        ),
-        title: Text(skill.name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(skill.category, style: TextStyle(color: Colors.grey[600], fontSize: 13)),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (skill.proficiencyLevel / 100).clamp(0.0, 1.0),
-                minHeight: 6,
-                backgroundColor: Colors.grey[200],
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.secondary),
-              ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: provider.isAdminMode
+              ? () {
+                  _showAdminActions(context, provider);
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.08),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    _getIconForCategory(skill.category),
+                    size: 18,
+                    color: primaryColor,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  skill.name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: primaryColor,
+                  ),
+                ),
+                if (provider.isAdminMode) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.edit, size: 12, color: Colors.orange),
+                  ),
+                ]
+              ],
             ),
-          ],
+          ),
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${skill.proficiencyLevel}%',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.secondary),
-            ),
-            if (provider.isAdminMode) ...[
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.edit, color: Colors.orange, size: 20),
-                onPressed: () => showSkillForm(context, existingSkill: skill, onSave: (s) => provider.updateSkill(s)),
+      ),
+    );
+  }
+
+  IconData _getIconForCategory(String category) {
+    final lowerCategory = category.toLowerCase();
+    if (lowerCategory.contains('language')) {
+      return Icons.code;
+    } else if (lowerCategory.contains('framework')) {
+      return Icons.layers;
+    } else if (lowerCategory.contains('tool')) {
+      return Icons.build;
+    } else if (lowerCategory.contains('data') || lowerCategory.contains('database')) {
+      return Icons.storage;
+    } else if (lowerCategory.contains('cloud')) {
+      return Icons.cloud;
+    }
+    return Icons.memory;
+  }
+
+  void _showAdminActions(BuildContext context, PortfolioProvider provider) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                height: 4,
+                width: 40,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-              IconButton(
-                icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                onPressed: () => _confirmDelete(context, () => provider.deleteSkill(skill.id)),
+              Text(
+                'Manage Skill: ${skill.name}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
-            ]
-          ],
+              const SizedBox(height: 16),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.edit, color: Colors.orange),
+                ),
+                title: const Text('Edit Skill'),
+                onTap: () {
+                  Navigator.pop(context);
+                  showSkillForm(context, existingSkill: skill, onSave: (s) => provider.updateSkill(s));
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.delete, color: Colors.red),
+                ),
+                title: const Text('Delete Skill'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _confirmDelete(context, () => provider.deleteSkill(skill.id));
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

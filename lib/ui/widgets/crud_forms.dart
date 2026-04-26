@@ -107,7 +107,6 @@ void showProjectForm(BuildContext context, {Project? existingProject, required F
 void showSkillForm(BuildContext context, {Skill? existingSkill, required Function(Skill) onSave}) {
   final nameCtrl = TextEditingController(text: existingSkill?.name ?? '');
   final categoryCtrl = TextEditingController(text: existingSkill?.category ?? '');
-  final proficiencyCtrl = TextEditingController(text: existingSkill?.proficiencyLevel.toString() ?? '80');
 
   showDialog(
     context: context,
@@ -119,11 +118,6 @@ void showSkillForm(BuildContext context, {Skill? existingSkill, required Functio
           children: [
             TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Skill Name (e.g. Flutter)')),
             TextField(controller: categoryCtrl, decoration: const InputDecoration(labelText: 'Category (e.g. Programming, Tools)')),
-            TextField(
-              controller: proficiencyCtrl, 
-              decoration: const InputDecoration(labelText: 'Proficiency Level (0-100)'), 
-              keyboardType: TextInputType.number
-            ),
           ],
         ),
       ),
@@ -135,7 +129,7 @@ void showSkillForm(BuildContext context, {Skill? existingSkill, required Functio
               id: existingSkill?.id ?? '',
               name: nameCtrl.text,
               category: categoryCtrl.text,
-              proficiencyLevel: int.tryParse(proficiencyCtrl.text) ?? 50,
+              proficiencyLevel: existingSkill?.proficiencyLevel ?? 0,
             ));
             Navigator.pop(context);
           },
